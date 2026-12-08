@@ -6,68 +6,19 @@ Test documents and evaluation references for the [Acessilia](https://github.com/
 
 ## Overview
 
-**Acessilia Dataset** provides shared source documents and task-specific evaluation references for projects in the Acessilia ecosystem, including:
-
-- [Acessilia Toolbox](https://github.com/A11yDevs/acessilia-toolbox) — document structure extraction and accessibility processing toolbox
-- [acessilia](https://github.com/A11yDevs/acessilia) — main accessibility processing platform
-
-The repository keeps source inputs separate from reference annotations, including partial ones. Coverage, provenance, review state and file paths are recorded per input and task so consumers can report what an evaluation does and does not cover.
+[Core](https://github.com/A11yDevs/acessilia) uses these documents to check its
+processing pipeline, and [Toolbox](https://github.com/A11yDevs/acessilia-toolbox)
+serves the inputs and references. The manifests describe each task's coverage,
+provenance and review status.
 
 ## Repository Structure
 
-`input/` contains source documents, fixtures and compatibility copies of the current ground truth files. `references/` contains the new task-oriented references, selectors, schema and coverage manifest. The two layouts coexist during consumer migration.
-
-`intermediate/` is a legacy archive. It remains until Core and Toolbox have pinned the compatible Dataset revision, copied the snapshots required by their regression fixtures into consumer-owned fixtures and switched to those copies.
-
-`outputs/` currently contains only legacy placeholders. Keep it through the compatibility release because the Toolbox provider still declares this split. Outputs created during processing belong to their individual runs. Remove the split and placeholders only in the later cleanup release, after the consumers have migrated.
-
-```text
-acessilia-dataset/
-├── README.md
-├── LICENSE
-├── input/
-│   ├── manifest.csv
-│   ├── manifest.schema.json         # versioned source/provenance row schema (1.1.0)
-│   ├── 001.pdf … 008.pdf / images
-│   ├── formula-images/              # source fixtures for IDs 009-035
-│   │   ├── ground_truth.csv         # legacy path; compatibility copy
-│   │   └── formula images / PDFs
-│   └── math-reference/
-│       ├── velocidade-instantanea.pdf  # source document 036
-│       ├── ground_truth.csv         # legacy path; compatibility copy
-│       ├── expectations.json        # legacy path; compatibility copy
-│       └── PERMISSIONS.md
-├── input/presentation-reference/    # legacy paths; compatibility copies
-│   ├── ground_truth.csv
-│   └── expectations.json
-├── outputs/                          # legacy placeholder split; retained for compatibility
-│   └── manifest.csv
-├── references/
-│   ├── manifest.csv                 # availability, coverage and record selectors
-│   ├── manifest.schema.json         # versioned CSV-row schema (1.2.0)
-│   ├── migration-manifest.csv       # source revision and hashes for old/new copies
-│   ├── schemas/                     # schemas for each referenced CSV/JSON document
-│   │   ├── formula-image-ground-truth.schema.json
-│   │   ├── math-036-ground-truth.schema.json
-│   │   ├── math-036-expectations.schema.json
-│   │   ├── presentation-006-ground-truth.schema.json
-│   │   └── presentation-006-expectations.schema.json
-│   ├── formula-images/
-│   │   └── ground_truth.csv
-│   ├── math/036/
-│   │   ├── ground_truth.csv
-│   │   └── expectations.json
-│   └── presentation/006/
-│       ├── ground_truth.csv
-│       └── expectations.json
-└── intermediate/                    # legacy snapshots; removal is pending fixture handoff
-    ├── manifest.csv
-    ├── processing-manifest/
-    ├── canonical-document/
-    └── pddl-plan/
-```
-
-The validator and its pull request workflow are in `scripts/validate_dataset.py` and `.github/workflows/validate-dataset.yml`; its pinned dependency is listed in `requirements-validation.txt`.
+| Path | Contents |
+|---|---|
+| `input/` | Source documents, input manifest and legacy reference copies |
+| `references/` | Task references, coverage manifest, schemas and migration hashes |
+| `intermediate/`, `outputs/` | Legacy snapshots and placeholders retained during the transition |
+| `scripts/validate_dataset.py` | Validator used by Dataset CI |
 
 ## Input Documents
 
@@ -166,17 +117,6 @@ Ground-truth files:
 - `references/presentation/006/ground_truth.csv` contains selected text, image, chemical-structure, table and formula assertions for slides 1-42. Twelve table-shape rows are also cataloged for `presentation_structure`; they are shared rows, not extra unique CSV records. Values transcribe the source, including its mistakes. Matching is lenient on form and strict on content; superscripts and charges matter. The slide 27 image assertion retains the `granul` prefix used to match “granular.”
 - `references/presentation/006/expectations.json` contains selected output-safety, slide-structure and degraded-provider checks.
 
-The audited expectations keep the evidence links from their legacy sources.
-Resolve audit-relative filenames in [the 036 audit directory](input/math-reference/)
-or [the 006 audit directory](input/presentation-reference/). The respective
-[AUDIT.md for 036](input/math-reference/AUDIT.md) and
-[AUDIT.md for 006](input/presentation-reference/AUDIT.md) describe the evidence
-and remaining evaluator integration. The Core scorecards consume the declared
-rule selections and lexical speech checks. The semantic AST and detailed slide
-audit metadata are available as audit evidence for future evaluators.
-
-The legacy copies under `input/`, `intermediate/` and `outputs/` are retained in the first compatibility phase. New processing artifacts belong to a run together with its configuration, not to the versioned reference dataset.
-
 ## Usage
 
 ### As a git submodule
@@ -230,36 +170,14 @@ Contributions of source documents and evaluation references are welcome.
 
 ### Three-repository migration and compatibility releases
 
-The existing `input/` reference paths, `outputs/` split and `intermediate/` snapshots stay available during the transition. Do not merge a removal of any of these paths before both consumers have moved. The proposed tags name two distinct Dataset revisions; create and publish the first only after consumers have pinned the legacy revision, and the cleanup tag only after consumer CI passes.
-
-| Phase | Dataset revision | Consumer action and gate |
-|---|---|---|
-| 0 — pin the legacy base | Existing layout at `9ed07b2` | Toolbox #141 replaces floating `main` with the exact legacy revision; Core #388 records that revision for `tests/dataset`. This happens before publishing the new layout. |
-| 1 — dual-layout contract | Add `references/`, schema `1.2.0`, selectors, provenance, per-file content schemas and validation while preserving old `input/` references, `outputs/` and `intermediate/`; mark the compatible revision `dataset-references-v1.2.0`. | Both consumers point to the marked revision. The Dataset commit is the source revision they record. |
-| 2 — consumer migration | No legacy paths removed. | Toolbox #141 reads explicit paths and selectors from the pinned revision. Core #388 migrates the 036/006 evaluators and fixtures and adds a CI smoke test that reads only the pinned manifests/references, without importing or calling the Toolbox. Preserve the 036/006 baselines and canonical comparison fixtures with source revision, hashes, schema and purpose. |
-| 3 — cleanup release | In a later revision tagged `dataset-cleanup-v2.0.0`, remove old reference copies, `outputs/` and `intermediate/`. | Both consumers must use the phase-1 revision and pass the relevant tests with traceable fixtures. The Toolbox must ship at least one release advertising the deprecated API splits before removing them from the default revision. |
-
-Phases 0 and 2 are cross-repository work. This local Dataset branch has not created or published either tag.
-
-### Legacy intermediate snapshots
-
-The existing `intermediate/` directory is a compatibility archive, not evaluation ground truth. Keep it until the required snapshots have been copied into consumer-owned regression fixtures and those consumers have switched to the copies.
-
-| Consumer | Current dependency | Handoff before removing `intermediate/` |
-|---|---|---|
-| Core comparison | `scripts/compare_pipelines.py` and `tests/test_compare_pipelines_e2e.py` use five historical canonical documents for IDs `001`, `004`, `005`, `007` and `008`. | [Core #388](https://github.com/A11yDevs/acessilia/issues/388) preserves these documents in `tests/fixtures/pipeline-comparison/`, with the source revision, file and input hashes, schema `1.0.0` and regression purpose. |
-| Toolbox snapshot tests | `tests/snapshot/test_structure_extract.py` uses six processing manifests for IDs `001`, `003`, `004`, `005`, `007` and `008`. | [Toolbox #141](https://github.com/A11yDevs/acessilia-toolbox/issues/141) preserves these snapshots in `tests/snapshot/references/`, with the source revision, hashes, ProcessingManifest schema `1.1.0`, Docling configuration and regression purpose. |
-| Toolbox GitHub provider | `src/acessilia_toolbox/providers/dataset_github.py` currently exposes `intermediate` and `outputs` splits. | Retire those API splits as part of [Toolbox #141](https://github.com/A11yDevs/acessilia-toolbox/issues/141), while keeping the snapshot-test fixtures above available. |
-
-The Dataset manifest records the completed processing runs with Docling `2.87.0`, OCR and table structure enabled, and remote services disabled. The embedded ProcessingManifest records schema `1.1.0` and the `docling-serve` endpoint. New run artifacts belong to the run that produced them; after the consumer-owned copies are in place and their tests pass, remove this legacy directory and its manifest in the phase-3 cleanup release.
-
-## Relationship with Acessilia
-
-This repository is part of the [Acessilia](https://github.com/A11yDevs/acessilia) ecosystem. It provides shared test infrastructure for:
-
-- **acessilia** — main accessibility processing platform
-- **Acessilia Toolbox** — document structure extraction and accessibility processing toolbox
-- Future projects that consume or produce Acessilia canonical structures
+1. Verify the consumers against the legacy revision `9ed07b2`.
+2. Publish a transition revision with `references/` and the legacy paths.
+   Core and Toolbox pin the same immutable Dataset commit and verify their
+   readers in CI.
+3. Before removing the legacy paths, move the regression snapshots into the
+   consumers' own fixtures and record the source revision, hashes, schema and
+   purpose. Toolbox must advertise the deprecated splits for at least one
+   release before removing them from its default revision.
 
 ## Copyright and License
 

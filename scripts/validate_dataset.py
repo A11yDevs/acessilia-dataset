@@ -578,7 +578,7 @@ def validate_special_fixtures(
                 error("input 036 permission record must identify the fixture and match its SHA-256")
 
 
-def validate_migration_manifest() -> int:
+def validate_migration_manifest(reference_rows: list[dict[str, str]]) -> int:
     path = ROOT / "references/migration-manifest.csv"
     expected_fields = ["source_revision", "legacy_path", "reference_path", "sha256", "annotation_revision"]
     fields, rows = load_csv(path)
@@ -609,6 +609,19 @@ def validate_migration_manifest() -> int:
             error(f"{path.relative_to(ROOT)}:{line_number}: compatibility copy hash mismatch with source blob")
     if differences := found ^ MIGRATION_SOURCES.keys():
         error(f"{path.relative_to(ROOT)}: path pairs differ from expected migration set: {differences}")
+
+    revisions_by_path = {
+        reference_path: annotation_revision
+        for (_, reference_path), (_, _, annotation_revision) in MIGRATION_SOURCES.items()
+    }
+    for line_number, row in enumerate(reference_rows, start=2):
+        reference_path = row.get("file_path", "")
+        expected_revision = revisions_by_path.get(reference_path)
+        if expected_revision is not None and row.get("annotation_revision") != expected_revision:
+            error(
+                f"references/manifest.csv:{line_number}: {reference_path}: "
+                f"annotation_revision must be {expected_revision} to match the migration manifest"
+            )
     return len(rows)
 
 
@@ -784,7 +797,7 @@ def main() -> int:
 
     validate_required_references(unique_reference_keys)
     validate_special_fixtures(input_by_id, reference_rows, records_cache)
-    migration_count = validate_migration_manifest()
+    migration_count = validate_migration_manifest(reference_rows)
     validate_compatibility_layout()
 
     if ERRORS:

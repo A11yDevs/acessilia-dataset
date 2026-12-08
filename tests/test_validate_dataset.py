@@ -61,6 +61,32 @@ class ValidateDatasetTest(unittest.TestCase):
                     self.assertEqual(result.returncode, 1, result.stderr)
                     self.assertIn(expected_error, result.stderr)
 
+    def test_reference_revision_must_match_the_migrated_file(self):
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            source = Path(__file__).resolve().parents[1]
+            for name in ("input", "references", "intermediate", "outputs", "scripts"):
+                shutil.copytree(source / name, root / name)
+
+            manifest = root / "references/manifest.csv"
+            with manifest.open(newline="", encoding="utf-8") as stream:
+                reader = csv.DictReader(stream)
+                fields, rows = reader.fieldnames, list(reader)
+            row = next(item for item in rows if item["task"] == "math_formula_speech")
+            self.assertEqual(row["annotation_revision"], "2")
+            row["annotation_revision"] = "1"
+            with manifest.open("w", newline="", encoding="utf-8") as stream:
+                writer = csv.DictWriter(stream, fieldnames=fields)
+                writer.writeheader()
+                writer.writerows(rows)
+
+            result = subprocess.run(
+                [sys.executable, str(root / "scripts/validate_dataset.py")],
+                capture_output=True, text=True, check=False,
+            )
+            self.assertEqual(result.returncode, 1, result.stderr)
+            self.assertIn("references/math/036/expectations.json: annotation_revision must be 2", result.stderr)
+
     def test_missing_completed_intermediate_artifact_fails_validation(self):
         with tempfile.TemporaryDirectory() as directory:
             root = Path(directory)
