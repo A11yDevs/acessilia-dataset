@@ -9,6 +9,15 @@ from pathlib import Path
 
 
 class ValidateDatasetTest(unittest.TestCase):
+    def test_transition_validates_against_current_legacy_references(self):
+        root = Path(__file__).resolve().parents[1]
+        result = subprocess.run(
+            [sys.executable, str(root / "scripts" / "validate_dataset.py")],
+            capture_output=True, text=True, check=False,
+        )
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertIn("5 compatibility copies hash-verified", result.stdout)
+
     def test_legacy_output_inventory_and_reference_provenance_are_required(self):
         with tempfile.TemporaryDirectory() as directory:
             root = Path(directory)

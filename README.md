@@ -148,23 +148,32 @@ Current inventory:
 | Input/task | Availability and coverage |
 |---|---|
 | Formula-image recognition, IDs 009-035 | Complete per fixture: 27 references, including three explicit negative examples. |
-| Math formula transcription, 036 | Complete: 91 formula records (16 display, 68 inline, 6 table headers and 1 table cell) across pages 1-5; eligible count is 91. |
+| Math formula transcription, 036 | Complete: 131 formula records (16 display, 84 inline, 6 table headers and 25 table cells) across pages 1-5; eligible count is 131. |
 | Math text quality, 036 | Partial: 14 selected checks; total eligible checks is unknown. |
 | Math document structure, 036 | Partial: 14 selected expectation rules; total eligible rules is unknown. |
-| Math formula speech, 036 | Partial: 8 lexical checks apply to a selected subset of the 16 display formulas. This row does not measure speech presence or verbalization quality across all 16. |
-| Presentation slide content, 006 | Partial: 237 assertions across 42 slides; total eligible assertions is unknown. |
+| Math formula speech, 036 | Partial: 16 lexical checks cover all 16 display formulas. Coverage of whole-formula verbalization remains partial. |
+| Presentation slide content, 006 | Partial: 304 assertions across 42 slides; total eligible assertions is unknown. |
 | Presentation output safety, structure and degraded-run behavior, 006 | Partial: 9 output-safety rules, 26 structure checks (14 expectation rules and 12 shared table-shape rows) and 2 degraded-run requirements; total eligible checks is unknown. |
 | Expected accessible outputs, IDs 001-008 | Unannotated for each of six old formats (txt, html, pdf, pdf_ua, mp3, epub); the former manifest listed placeholders only. |
 
-The source inventory counts and annotation counts use different units. In `input/manifest.csv`, `formulas=16` for 036 counts display formulas, while its reference file has 91 formula assertions; `tables=3` for 006 counts source-document tables, while its reference file has 12 `kind=table` shape assertions among 237 assertions. Do not add these counts or use one as the denominator for the other.
+The source inventory counts and annotation counts use different units. In `input/manifest.csv`, `formulas=16` for 036 counts display formulas, while its reference file has 131 formula assertions; `tables=3` for 006 counts source-document tables, while its reference file has 12 `kind=table` shape assertions among 304 assertions. Do not add these counts or use one as the denominator for the other.
 
 Ground-truth files:
 
 - `references/formula-images/ground_truth.csv` contains expected LaTeX for the formula-image fixtures and identifies `manifest_id` values from `input/manifest.csv`. Its `filename` values remain basenames under `input/formula-images/`, not paths relative to the moved CSV. Resolve the input from `input_path`; the `source` column preserves per-record provenance.
-- `references/math/036/ground_truth.csv` contains 91 formula transcriptions in reading order. The transcription follows the printed page, including its mistakes: equation (1) prints `2^8` where `2^3` is meant.
+- `references/math/036/ground_truth.csv` contains 131 formula transcriptions in reading order. The transcription follows the printed page, including its mistakes: equation (1) prints `2^8` where `2^3` is meant.
 - `references/math/036/expectations.json` contains selected text, structure and spoken-form checks not covered by formula transcription. Its `negative-velocity` check keeps the sign-sensitive pattern and the accepted spoken form `menos`.
 - `references/presentation/006/ground_truth.csv` contains selected text, image, chemical-structure, table and formula assertions for slides 1-42. Twelve table-shape rows are also cataloged for `presentation_structure`; they are shared rows, not extra unique CSV records. Values transcribe the source, including its mistakes. Matching is lenient on form and strict on content; superscripts and charges matter. The slide 27 image assertion retains the `granul` prefix used to match “granular.”
 - `references/presentation/006/expectations.json` contains selected output-safety, slide-structure and degraded-provider checks.
+
+The audited expectations keep the evidence links from their legacy sources.
+Resolve audit-relative filenames in [the 036 audit directory](input/math-reference/)
+or [the 006 audit directory](input/presentation-reference/). The respective
+[AUDIT.md for 036](input/math-reference/AUDIT.md) and
+[AUDIT.md for 006](input/presentation-reference/AUDIT.md) describe the evidence
+and remaining evaluator integration. The Core scorecards consume the declared
+rule selections and lexical speech checks. The semantic AST and detailed slide
+audit metadata are available as audit evidence for future evaluators.
 
 The legacy copies under `input/`, `intermediate/` and `outputs/` are retained in the first compatibility phase. New processing artifacts belong to a run together with its configuration, not to the versioned reference dataset.
 

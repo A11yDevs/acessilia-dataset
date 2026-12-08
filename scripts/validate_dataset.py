@@ -25,19 +25,33 @@ CONTENT_SCHEMA_BY_FILE = {
     "references/presentation/006/ground_truth.csv": "references/schemas/presentation-006-ground-truth.schema.json",
     "references/presentation/006/expectations.json": "references/schemas/presentation-006-expectations.schema.json",
 }
-LEGACY_SOURCE_REVISION = "9ed07b28aeddb69721228f2dd66de6f9794c0001"
-# Blob digests from the legacy revision, also available to exported trees.
-LEGACY_REFERENCE_BLOBS = {
-    ("input/formula-images/ground_truth.csv", "references/formula-images/ground_truth.csv"):
-        "eb1f77a7a28b83d736a1fecaa52de2fac20b43a4595882829b84e2c3e34dde0d",
-    ("input/math-reference/ground_truth.csv", "references/math/036/ground_truth.csv"):
-        "d0027c3f152ff016d03b70e6360f4b6422c3dc46b55af9b5d547e140b58493ed",
-    ("input/math-reference/expectations.json", "references/math/036/expectations.json"):
-        "a2b5de74715de260103bb5bbfd8f4424a080f9accea2efa57af2c80c5f32bb48",
-    ("input/presentation-reference/ground_truth.csv", "references/presentation/006/ground_truth.csv"):
-        "ce3b3de211832b4b9406ffd8e19e4436b2d51bcda1a6339cfba912acb0e6926a",
-    ("input/presentation-reference/expectations.json", "references/presentation/006/expectations.json"):
-        "ed68fe8c9a94e89ab2507676e590a7500c25dc2b9336853d6dfb9b7f8c8fa737",
+# Source commits and blob digests, also available to exported trees.
+MIGRATION_SOURCES = {
+    ('input/formula-images/ground_truth.csv', 'references/formula-images/ground_truth.csv'): (
+        '9ed07b28aeddb69721228f2dd66de6f9794c0001',
+        'eb1f77a7a28b83d736a1fecaa52de2fac20b43a4595882829b84e2c3e34dde0d',
+        '1',
+    ),
+    ('input/math-reference/ground_truth.csv', 'references/math/036/ground_truth.csv'): (
+        '05b575dac039fceb11f166b16ecc65ffba621c1d',
+        'f804dabf293a95de24f0c9cfa2d2e7cba574fc7e5d0e238401b2163016bb86f1',
+        '2',
+    ),
+    ('input/math-reference/expectations.json', 'references/math/036/expectations.json'): (
+        'dc0cf56be5bcb558a0ef295185366d2acaebb4ed',
+        '8599512f2d936fdf717fa1feb12f66ecb2eae3206fcbf65e3aae56fe2c7c16a9',
+        '2',
+    ),
+    ('input/presentation-reference/ground_truth.csv', 'references/presentation/006/ground_truth.csv'): (
+        '7cf459dc7f7d8ce38aabf87a22a4c5ece9556c63',
+        'f9fd718727dc144379cebd0d64927577c0e47763fb835ae38cf4a48e036a91cf',
+        '2',
+    ),
+    ('input/presentation-reference/expectations.json', 'references/presentation/006/expectations.json'): (
+        '7cf459dc7f7d8ce38aabf87a22a4c5ece9556c63',
+        '200d972dd196a5210fd2e90bfb767d140cd31d1cc5e11f6c0881e5a7b1e022a4',
+        '2',
+    ),
 }
 
 
@@ -493,11 +507,11 @@ def validate_special_fixtures(
     if math_path in records_cache:
         _, math_rows = records_cache[math_path]
         counts = Counter(row.get("kind") for row in math_rows)
-        expected = {"display": 16, "inline": 68, "table-header": 6, "table-cell": 1}
-        if len(math_rows) != 91 or dict(counts) != expected:
-            error(f"036 formula inventory must remain 91 records by kind {expected}; got {len(math_rows)} {dict(counts)}")
+        expected = {"display": 16, "inline": 84, "table-header": 6, "table-cell": 25}
+        if dict(counts) != expected:
+            error(f"036 audited formula inventory by kind must match {expected}; got {len(math_rows)} {dict(counts)}")
         if "036" in input_by_id and input_by_id["036"].get("formulas") != "16":
-            error("input 036 formulas must remain the 16 display formulas, separate from 91 GT assertions")
+            error("input 036 formulas must remain the 16 display formulas, separate from all 131 transcription records")
         math_ids = {row.get("id") for row in math_rows}
         expectations = load_json(ROOT / "references/math/036/expectations.json")
         if isinstance(expectations, dict):
@@ -506,8 +520,8 @@ def validate_special_fixtures(
             if len(spoken_ids) != len(set(spoken_ids)) or set(spoken_ids) - math_ids:
                 error("036 speech formula references must be unique and resolve to ground-truth IDs")
             display_ids = {row.get("id") for row in math_rows if row.get("kind") == "display"}
-            if len(spoken_ids) != 8 or set(spoken_ids) - display_ids:
-                error("036 speech word checks must remain 8 unique references within the 16 display formulas")
+            if set(spoken_ids) != display_ids:
+                error("036 speech word checks must cover all 16 display formula IDs")
             speech_rows = [
                 row
                 for row in reference_rows
@@ -517,11 +531,11 @@ def validate_special_fixtures(
                 error("036 must have exactly one math_formula_speech coverage row")
             elif (
                 speech_rows[0].get("availability") != "partial"
-                or speech_rows[0].get("annotated_count") != "8"
+                or speech_rows[0].get("annotated_count") != "16"
                 or speech_rows[0].get("eligible_count") != "16"
                 or speech_rows[0].get("coverage_unit") != "formula"
             ):
-                error("036 speech coverage must distinguish 8 lexical checks from the 16-formula display scope")
+                error("036 coverage must report 16 lexical checks with partial verbalization coverage")
             equation_numbers = expectations.get("structure", {}).get("equation_numbers", [])
             eq_ids = [entry.get("formula") for entry in equation_numbers if isinstance(entry, dict)]
             if set(eq_ids) - math_ids:
@@ -576,10 +590,14 @@ def validate_migration_manifest() -> int:
         if pair in found:
             error(f"{path.relative_to(ROOT)}:{line_number}: duplicate path pair {pair}")
         found.add(pair)
-        if row.get("source_revision") != LEGACY_SOURCE_REVISION:
-            error(f"{path.relative_to(ROOT)}:{line_number}: source_revision must be {LEGACY_SOURCE_REVISION}")
-        if row.get("annotation_revision") != "1":
-            error(f"{path.relative_to(ROOT)}:{line_number}: annotation_revision must be 1 for migrated references")
+        source = MIGRATION_SOURCES.get(pair)
+        if source is None:
+            continue
+        source_revision, source_hash, annotation_revision = source
+        if row.get("source_revision") != source_revision:
+            error(f"{path.relative_to(ROOT)}:{line_number}: source_revision must be {source_revision}")
+        if row.get("annotation_revision") != annotation_revision:
+            error(f"{path.relative_to(ROOT)}:{line_number}: annotation_revision must be {annotation_revision}")
         legacy = repo_file(row.get("legacy_path", ""), prefix="input")
         reference = repo_file(row.get("reference_path", ""), prefix="references")
         if legacy is None or reference is None or not legacy.is_file() or not reference.is_file():
@@ -587,9 +605,9 @@ def validate_migration_manifest() -> int:
             continue
         legacy_hash = hashlib.sha256(legacy.read_bytes()).hexdigest()
         reference_hash = hashlib.sha256(reference.read_bytes()).hexdigest()
-        if not (row.get("sha256") == reference_hash == legacy_hash == LEGACY_REFERENCE_BLOBS.get(pair)):
+        if not (row.get("sha256") == reference_hash == legacy_hash == source_hash):
             error(f"{path.relative_to(ROOT)}:{line_number}: compatibility copy hash mismatch with source blob")
-    if differences := found ^ LEGACY_REFERENCE_BLOBS.keys():
+    if differences := found ^ MIGRATION_SOURCES.keys():
         error(f"{path.relative_to(ROOT)}: path pairs differ from expected migration set: {differences}")
     return len(rows)
 

@@ -1,8 +1,8 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
-  "$id": "urn:a11ydevs:acessilia-dataset:presentation-006-expectations:1.0.0",
+  "$id": "urn:a11ydevs:acessilia-dataset:presentation-006-expectations:1.1.0",
   "title": "Presentation 006 expectations document",
-  "x-schema-version": "1.0.0",
+  "x-schema-version": "1.1.0",
   "type": "object",
   "additionalProperties": false,
   "required": ["manifest_id", "description", "text", "structure", "degraded"],
@@ -23,6 +23,7 @@
         "slides_of_text_as_a_picture": {"$ref": "#/$defs/pageRule"}
       }
     },
+    "audit": {"type": "object", "description": "Provenance and content metadata recorded in the case audit."},
     "degraded": {"type": "object", "additionalProperties": false, "required": ["description", "text_ids_always_present", "not_cacheable"], "properties": {"description": {"type": "string", "minLength": 1}, "text_ids_always_present": {"type": "string", "minLength": 1}, "not_cacheable": {"type": "boolean"}}}
   },
   "$defs": {
